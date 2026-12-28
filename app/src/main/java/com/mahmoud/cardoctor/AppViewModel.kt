@@ -251,7 +251,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun report(): String {
-        val sb = StringBuilder("تقرير طبيب السيارة\n")
+        val sb = StringBuilder("تقرير NassCar\n")
         vehicle?.let { sb.append("السيارة: ${it.brand}\n") }
         sb.append("الوقود: ${if (diesel) "ديزل" else "بنزين"}\n")
         vin?.let { sb.append("VIN: $it\n") }

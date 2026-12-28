@@ -38,7 +38,7 @@ import com.mahmoud.cardoctor.obd.Pids
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     Page {
-        item { Heading("طبيب السيارة") }
+        item { Heading("NassCar") }
         item {
             Panel {
                 val c = vm.connected

@@ -1,4 +1,4 @@
-name: Build CarDoctor APK
+name: Build NassCar APK
 
 on:
   workflow_dispatch:
@@ -30,18 +30,18 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace -PbuildNumber=${{ github.run_number }}
 
       - name: Name the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk CarDoctor.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk NassCar.apk
 
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
           retention-days: 1
-          name: CarDoctor-apk
-          path: CarDoctor.apk
+          name: NassCar-apk
+          path: NassCar.apk
 
       - name: Publish to Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest CarDoctor.apk --title "CarDoctor (latest)" --notes "آخر نسخة من التطبيق"
+          gh release create latest NassCar.apk --title "NassCar (latest)" --notes "آخر نسخة من التطبيق"
