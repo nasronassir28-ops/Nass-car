@@ -1,6 +1,14 @@
 package com.mahmoud.cardoctor.ui
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -39,10 +47,32 @@ fun LiveScreen(vm: AppViewModel) {
                 }
             }
         } else {
-            items(Pids.all.filter { it.code in vm.liveValues.keys }) { p ->
-                Panel {
-                    Note(p.name)
-                    Text("${fmt(vm.liveValues[p.code] ?: 0.0)} ${p.unit}", fontSize = 28.sp, color = Accent)
+            val dials = listOf(Pids.RPM, Pids.SPEED, Pids.COOLANT, Pids.VOLT).filter { it.code in vm.liveValues.keys }
+            items(dials.chunked(2)) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { p ->
+                        val v = vm.liveValues[p.code] ?: 0.0
+                        val max = when (p.code) { "0C" -> 7000.0; "0D" -> 220.0; "05" -> 130.0; else -> 16.0 }
+                        val color = when {
+                            p.code == "0C" && v > 5000 -> Bad
+                            p.code == "05" && v > 108 -> Bad
+                            p.code == "42" && (v < 12.0 || v > 15.0) -> Warn
+                            else -> Accent
+                        }
+                        Gauge(v, max, fmt(v), p.unit, p.name, color, Modifier.weight(1f))
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            items(Pids.all.filter { it.code in vm.liveValues.keys && it !in dials }.chunked(2)) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { p ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(CardBg).padding(14.dp)) {
+                            Note(p.name)
+                            Text("${fmt(vm.liveValues[p.code] ?: 0.0)} ${p.unit}", fontSize = 22.sp, color = Accent)
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }

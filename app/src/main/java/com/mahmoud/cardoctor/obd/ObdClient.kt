@@ -168,6 +168,14 @@ class ObdClient(private val t: Transport) {
         return Readiness(a and 0x80 != 0, a and 0x7F, bad)
     }
 
+    /** هل السيارة ديزل؟ من نوع الوقود (01 51)؛ null إن لم تُصرّح به */
+    suspend fun isDiesel(): Boolean? {
+        val r = clean(cmd("0151"))
+        val i = r.indexOf("4151")
+        if (i < 0 || r.length < i + 6) return null
+        return when (r.substring(i + 4, i + 6).toIntOrNull(16)) { 4 -> true; 1, 5, 6 -> false; else -> null }
+    }
+
     /** رقم الهيكل VIN (09 02) */
     suspend fun vin(): String? {
         val hex = segments(lock.withLock { t.send("0902") })

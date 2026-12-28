@@ -13,6 +13,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mahmoud.cardoctor.ai.Gemini
 import com.mahmoud.cardoctor.diag.Analyzer
+import com.mahmoud.cardoctor.diag.CarInfo
+import com.mahmoud.cardoctor.diag.Vin
 import com.mahmoud.cardoctor.diag.Codes
 import com.mahmoud.cardoctor.diag.Finding
 import com.mahmoud.cardoctor.diag.Kb
@@ -57,6 +59,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var readiness by mutableStateOf<Readiness?>(null)
         private set
     var vin by mutableStateOf<String?>(null)
+        private set
+    var car by mutableStateOf<CarInfo?>(null)
         private set
     var freeze by mutableStateOf<List<Pair<String, String>>>(emptyList())
         private set
@@ -235,7 +239,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun resetResults() {
-        codes = Codes(); readiness = null; vin = null; freeze = emptyList()
+        codes = Codes(); readiness = null; vin = null; car = null; freeze = emptyList()
         stats = emptyMap(); flags = emptyList(); findings = emptyList(); aiText = null
     }
 
@@ -259,6 +263,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 busy = "قراءة حالة الفحوص ورقم الهيكل..."
                 readiness = quiet { c.readiness() }
                 vin = quiet { c.vin() }
+                quiet { c.isDiesel() }?.let { chooseFuel(it) }
+                identify()
                 freeze = quiet { c.freezeFrame() } ?: emptyList()
 
                 val samples = HashMap<String, MutableList<Double>>()
@@ -288,6 +294,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 disconnect()
             }
             busy = null
+        }
+    }
+
+    /** التعرف على السيارة من رقم الهيكل واختيار ملفها تلقائياً */
+    private fun identify() {
+        val info = vin?.let { Vin.decode(it, java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)) }
+        car = info
+        if (info == null || connected?.startsWith("تجريبي") == true) return
+        // لا نغيّر اختيارك إن كان من نفس الشركة
+        if (vehicleId != info.familyPetrol && vehicleId != info.familyDiesel) {
+            chooseVehicle(if (diesel) info.familyDiesel else info.familyPetrol)
         }
     }
 

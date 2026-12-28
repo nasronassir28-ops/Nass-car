@@ -1,6 +1,24 @@
 package com.mahmoud.cardoctor.ui
 
 import android.Manifest
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -37,8 +55,14 @@ import com.mahmoud.cardoctor.obd.Pids
 
 @Composable
 fun HomeScreen(vm: AppViewModel) {
+    val connected = vm.connected != null
     Page {
-        item { Heading("NassCar") }
+        item {
+            Column {
+                Text("NassCar", fontSize = 30.sp, fontWeight = FontWeight.Black, color = Accent)
+                Note("طبيب سيارتك")
+            }
+        }
         vm.update?.let { r ->
             item {
                 Panel {
@@ -49,26 +73,47 @@ fun HomeScreen(vm: AppViewModel) {
             }
         }
         item {
-            Panel {
-                val c = vm.connected
-                Title(if (c != null) "متصل: $c" else "غير متصل بالسيارة", if (c != null) Good else Muted)
-                Note("ركّب قطعة OBD2 تحت المقود، شغّل المحرك، ثم ابدأ الفحص.")
-                Button(onClick = { if (vm.connected != null) vm.scan() else vm.screen = Screen.Connect }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (vm.connected != null) "افحص السيارة الآن" else "اتصل بالقطعة وافحص")
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier
+                        .size(210.dp)
+                        .clip(CircleShape)
+                        .background(Brush.radialGradient(listOf(Accent.copy(alpha = 0.35f), CardBg)))
+                        .border(3.dp, if (connected) Good else Accent, CircleShape)
+                        .clickable { if (vm.connected != null) vm.scan() else vm.screen = Screen.Connect },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = Accent, modifier = Modifier.size(46.dp))
+                        Text(if (connected) "افحص الآن" else "اتصل وافحص", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                if (vm.scanned) OutlinedButton(onClick = { vm.screen = Screen.Scan }, modifier = Modifier.fillMaxWidth()) { Text("آخر فحص") }
-            }
-        }
-        item {
-            Panel(onClick = { vm.startManual() }) {
-                Title("تشخيص بالأعراض فقط")
-                Note("بلا قطعة: اختر ما تلاحظه، وأضف الأكواد إن كانت لديك.")
+                Text(
+                    vm.connected?.let { "● متصل: $it" } ?: "○ غير متصل بالسيارة",
+                    color = if (connected) Good else Muted, modifier = Modifier.padding(top = 10.dp),
+                )
             }
         }
         item {
             Panel(onClick = { vm.screen = Screen.Settings }) {
-                Title(vm.vehicle?.brand ?: "اختر سيارتك")
-                Note("اختيار السيارة ونوع الوقود يجعل التشخيص أدق.")
+                Title(vm.car?.brand ?: vm.vehicle?.brand ?: "سيارتك غير محددة", Accent)
+                vm.car?.year?.let { Note("سنة الموديل (تقديرية): $it") }
+                vm.vin?.let { Note("رقم الهيكل: $it") }
+                Note((if (vm.diesel) "ديزل" else "بنزين / GPL") + " · اضغط للتغيير")
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile(Icons.Filled.Warning, "الأعطال", "نتيجة آخر فحص", Warn, Modifier.weight(1f)) {
+                    vm.screen = if (vm.scanned) Screen.Scan else Screen.Connect
+                }
+                Tile(Icons.Filled.Speed, "العدّادات", "قراءات المحرك حيّة", Accent, Modifier.weight(1f)) { vm.screen = Screen.Live }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile(Icons.Filled.Build, "بالأعراض", "تشخيص بلا قطعة", Bad, Modifier.weight(1f)) { vm.startManual() }
+                Tile(Icons.Filled.Info, "المكتبة", "أكواد وأدلة فحص", Good, Modifier.weight(1f)) { vm.screen = Screen.Library }
             }
         }
     }
@@ -165,6 +210,15 @@ fun ScanScreen(vm: AppViewModel) {
             item {
                 Panel {
                     val r = vm.readiness
+                    val n = codes.all.size
+                    Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                        Gauge(
+                            if (n == 0) 1.0 else n.toDouble(), if (n == 0) 1.0 else 6.0, n.toString(), "أعطال",
+                            if (n == 0) "السليم أخضر" else "ما سجّله الحاسوب",
+                            if (n == 0) Good else if (n > 2) Bad else Warn, Modifier.size(190.dp, 230.dp),
+                        )
+                    }
+                    vm.car?.let { Note("السيارة: " + it.brand, Accent) }
                     if (r != null) Title(if (r.milOn) "لمبة المحرك مضاءة" else "لمبة المحرك مطفأة", if (r.milOn) Warn else Good)
                     Note(if (codes.all.isEmpty()) "لا توجد أكواد أعطال في حاسوب المحرك." else "عدد الأكواد: ${codes.all.size}")
                     if (r != null && r.incomplete.isNotEmpty()) Note("فحوص لم تكتمل بعد (طبيعي بعد المسح أو فصل البطارية): " + r.incomplete.joinToString("، "))
