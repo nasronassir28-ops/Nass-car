@@ -16,11 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.sp
 import com.mahmoud.cardoctor.AppViewModel
 import com.mahmoud.cardoctor.Screen
 import com.mahmoud.cardoctor.obd.Pids
+import com.mahmoud.cardoctor.util.Updater
 
 @Composable
 fun LiveScreen(vm: AppViewModel) {
@@ -103,6 +105,27 @@ fun SettingsScreen(vm: AppViewModel) {
                     Text("  ")
                     FilterChip(selected = vm.diesel, onClick = { vm.chooseFuel(true) }, label = { Text("ديزل") })
                 }
+            }
+        }
+        item {
+            Panel {
+                Title("الصوت")
+                Row {
+                    FilterChip(selected = vm.autoSpeak, onClick = { vm.chooseSpeak(true) }, label = { Text("ينطق النتائج وحده") })
+                    Text("  ")
+                    FilterChip(selected = !vm.autoSpeak, onClick = { vm.chooseSpeak(false) }, label = { Text("صامت") })
+                }
+            }
+        }
+        item {
+            val context = LocalContext.current
+            Panel {
+                Title("التحديث")
+                Note("النسخة الحالية: " + Updater.installedVersion(context))
+                val r = vm.update
+                if (r != null) Button(onClick = { vm.installUpdate() }, enabled = !vm.updating) { Text("حدّث إلى ${r.version}") }
+                else TextButton(onClick = { vm.checkUpdate(true) }) { Text("ابحث عن تحديث") }
+                vm.updateNote?.let { Note(it) }
             }
         }
         item { Title("العلامة والطراز", Accent) }

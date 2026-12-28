@@ -26,6 +26,9 @@ import com.mahmoud.cardoctor.obd.Readiness
 import com.mahmoud.cardoctor.obd.SimTransport
 import com.mahmoud.cardoctor.obd.Transport
 import com.mahmoud.cardoctor.obd.WifiTransport
+import com.mahmoud.cardoctor.util.Release
+import com.mahmoud.cardoctor.util.Speaker
+import com.mahmoud.cardoctor.util.Updater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -88,6 +91,93 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var aiKey by mutableStateOf(prefs.getString("aiKey", "") ?: "")
         private set
     var wifiAddress by mutableStateOf(prefs.getString("wifi", "192.168.0.10:35000") ?: "192.168.0.10:35000")
+
+    // النطق
+    private val speaker = Speaker(app)
+    var autoSpeak by mutableStateOf(prefs.getBoolean("speak", true))
+        private set
+
+    fun chooseSpeak(on: Boolean) {
+        autoSpeak = on
+        prefs.edit().putBoolean("speak", on).apply()
+        if (!on) speaker.stop()
+    }
+
+    private fun say(text: String) {
+        if (!speaker.speak(text)) error = "الصوت العربي غير مثبّت. أضفه من إعدادات الهاتف: تحويل النص إلى كلام."
+    }
+
+    fun stopSpeaking() = speaker.stop()
+
+    fun speakScan() {
+        val cs = codes.all
+        val sb = StringBuilder("انتهى الفحص. ")
+        if (cs.isEmpty()) sb.append("لا توجد أعطال مسجلة في حاسوب المحرك. ")
+        else {
+            sb.append("عدد الأعطال المسجلة: ${cs.size}. ")
+            cs.take(4).forEach { sb.append(kb.dtc(it).title + ". ") }
+        }
+        flags.take(3).forEach { sb.append("تنبيه: " + (Analyzer.ruleText[it] ?: it) + ". ") }
+        sb.append("اختر الأعراض التي تلاحظها.")
+        say(sb.toString())
+    }
+
+    fun speakResult() {
+        val f = findings.firstOrNull()
+        if (f == null) {
+            say("المعطيات لا تكفي لترجيح سبب. علّم أعراضاً أكثر.")
+            return
+        }
+        val h = f.hyp
+        val drive = when (h.drive) { "نعم" -> "يمكنك القيادة."; "لا" -> "لا تقد السيارة قبل الإصلاح."; else -> "قد بحذر." }
+        val test = h.tests.firstOrNull()?.let { " أول فحص: $it." } ?: ""
+        say("أرجح سبب: ${h.title}. درجة الترجيح ${f.percent} بالمئة. $drive$test")
+    }
+
+    // التحديث
+    var update by mutableStateOf<Release?>(null)
+        private set
+    var updateNote by mutableStateOf<String?>(null)
+        private set
+    var updating by mutableStateOf(false)
+        private set
+
+    fun checkUpdate(manual: Boolean) {
+        viewModelScope.launch {
+            if (manual) updateNote = "جارٍ البحث عن تحديث..."
+            try {
+                update = Updater.check(getApplication<Application>())
+                updateNote = if (manual && update == null) "لديك آخر نسخة." else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (manual) updateNote = "تعذّر البحث عن تحديث. تحقق من الإنترنت."
+            }
+        }
+    }
+
+    fun installUpdate() {
+        val r = update ?: return
+        if (updating) return
+        updating = true
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            try {
+                val apk = Updater.download(ctx, r) { updateNote = "جارٍ التنزيل... $it%" }
+                updateNote = "اكتمل التنزيل. اضغط «تثبيت» في النافذة."
+                Updater.install(ctx, apk)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateNote = "تعذّر التحديث: " + (e.message ?: "")
+            }
+            updating = false
+        }
+    }
+
+    init {
+        checkUpdate(false)
+    }
 
     val vehicle: Vehicle? get() = kb.vehicles.firstOrNull { it.id == vehicleId }
 
@@ -190,6 +280,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 stats = samples.mapValues { (_, l) -> Stat(l.average(), l.minOf { it }, l.maxOf { it }) }
                 flags = Analyzer.liveFlags(stats, diesel)
                 scanned = true
+                if (autoSpeak) speakScan()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -232,6 +323,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         findings = Analyzer.analyze(kb, allCodes(), symptoms, flags, vehicle)
         aiText = null
         screen = Screen.Result
+        if (autoSpeak) speakResult()
     }
 
     fun answerFollowUp(s: String) {
@@ -331,6 +423,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        speaker.shutdown()
         client?.close()
     }
 }

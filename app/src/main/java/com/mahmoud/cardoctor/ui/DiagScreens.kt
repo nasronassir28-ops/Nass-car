@@ -39,6 +39,15 @@ import com.mahmoud.cardoctor.obd.Pids
 fun HomeScreen(vm: AppViewModel) {
     Page {
         item { Heading("NassCar") }
+        vm.update?.let { r ->
+            item {
+                Panel {
+                    Title("تحديث جديد ${r.version}", Accent)
+                    Button(onClick = { vm.installUpdate() }, enabled = !vm.updating, modifier = Modifier.fillMaxWidth()) { Text("حدّث الآن") }
+                    vm.updateNote?.let { Note(it) }
+                }
+            }
+        }
         item {
             Panel {
                 val c = vm.connected
@@ -148,6 +157,12 @@ fun ScanScreen(vm: AppViewModel) {
         if (vm.scanned) {
             val codes = vm.codes
             item {
+                Row {
+                    TextButton(onClick = { vm.speakScan() }) { Text("اسمع النتيجة") }
+                    TextButton(onClick = { vm.stopSpeaking() }) { Text("إيقاف الصوت") }
+                }
+            }
+            item {
                 Panel {
                     val r = vm.readiness
                     if (r != null) Title(if (r.milOn) "لمبة المحرك مضاءة" else "لمبة المحرك مطفأة", if (r.milOn) Warn else Good)
@@ -239,6 +254,13 @@ fun ResultScreen(vm: AppViewModel) {
     val similar = Analyzer.byText(vm.kb, vm.description)
     Page {
         item { Heading("التشخيص") }
+        item {
+            Row {
+                TextButton(onClick = { vm.speakResult() }) { Text("اسمع التشخيص") }
+                TextButton(onClick = { vm.stopSpeaking() }) { Text("إيقاف الصوت") }
+            }
+        }
+        vm.error?.let { item { Panel { Note(it, Bad) } } }
         if (findings.isEmpty()) item {
             Panel { Note("لا تكفي المعطيات لترجيح سبب. علّم أعراضاً أكثر أو افحص السيارة بالقطعة.") }
         }
